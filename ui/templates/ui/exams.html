@@ -1,0 +1,193 @@
+{% extends "ui/base.html" %}
+{% load static i18n ui_tags %}
+{% block title %}MedConAI — {% translate "Exam files" %}{% endblock %}
+{% block head %}{% if is_empty %}<meta http-equiv="refresh" content="30">{% endif %}{% endblock %}
+{% block body %}
+{% include "ui/_app_header.html" with nav_active="exams" %}
+
+<main id="main" class="page">
+  <div class="page-head">
+    <div>
+      <h1>{% translate "Exam files" %}</h1>
+      <p>{% translate "Exams received by this device, newest first. Each one downloads as JSON." %}</p>
+    </div>
+    {% if stats.new %}
+      <form id="download-new" method="post" action="{% url 'ui:download' %}">
+        {% csrf_token %}
+        <input type="hidden" name="scope" value="new">
+        <button type="submit" class="mc-btn mc-btn-secondary">
+          {% icon "download" 18 %}
+          {% if stats.new == 1 %}{% translate "Download the new exam (.json)" %}{% else %}{% translate "Download all new (.zip)" %}{% endif %}
+        </button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="stats">
+    <div class="stat">{% icon_badge "file" %}<div><strong>{{ stats.total }}</strong><span>{% translate "Exams received" %}</span></div></div>
+    <div class="stat">{% icon_badge "sparkle" %}<div><strong>{{ stats.new }}</strong><span>{% translate "New, not downloaded yet" %}</span></div></div>
+    <div class="stat">{% icon_badge "alert-circle" %}<div><strong>{{ stats.errors }}</strong><span>{% translate "Conversion errors" %}</span></div></div>
+  </div>
+
+  {% if is_empty %}
+    <section class="panel empty" aria-live="polite">
+      <img src="{% static 'ui/img/medina-pensando.webp' %}" alt="" width="240" height="300">
+      <div>
+        <h2>{% translate "No exams received yet" %}</h2>
+        <p>{% translate "As soon as a connected machine finishes an exam, it shows up here ready to download. The page updates by itself." %}</p>
+        <span class="mc-mini">
+          <span class="mc-mini-ring" style="width:28px;height:28px">{% icon "clock" 13 %}</span>
+          <span>{% translate "Waiting for exams" %}</span>
+        </span>
+      </div>
+    </section>
+  {% else %}
+  <section class="panel" aria-labelledby="list-title">
+    <h2 id="list-title" class="sr-only">{% translate "Exam list" %}</h2>
+    <form id="filters" class="filters" method="get" action="{% url 'ui:exams' %}" role="search">
+      <div class="mc-field grow">
+        <label class="mc-field-label" for="f-q">{% translate "Search" %}</label>
+        <div class="mc-search">
+          {% icon "search" 18 %}
+          <input id="f-q" class="mc-field-control" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search by ID, patient or exam' %}">
+        </div>
+      </div>
+      <div class="mc-field col">
+        <label class="mc-field-label" for="f-machine">{% translate "Machine" %}</label>
+        <select id="f-machine" class="mc-field-control" name="machine">
+          <option value="">{% translate "All machines" %}</option>
+          {% for m in machines %}<option value="{{ m }}"{% if m == machine %} selected{% endif %}>{{ m }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="mc-field col">
+        <label class="mc-field-label" for="f-status">{% translate "Status" %}</label>
+        <select id="f-status" class="mc-field-control" name="status">
+          <option value="">{% translate "All" %}</option>
+          {% for key, label in statuses %}<option value="{{ key }}"{% if key == status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="mc-field col">
+        <label class="mc-field-label" for="f-period">{% translate "Period" %}</label>
+        <select id="f-period" class="mc-field-control" name="period">
+          {% for key, label in periods %}<option value="{{ key }}"{% if key == period %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <noscript><button type="submit" class="mc-btn mc-btn-secondary">{% translate "Apply" %}</button></noscript>
+      {% if filters_active %}<a class="mc-btn mc-btn-ghost reset" href="{% url 'ui:exams' %}">{% icon "x" 18 %}{% translate "Clear filters" %}</a>{% endif %}
+    </form>
+
+    <form id="download-form" method="post" action="{% url 'ui:download' %}">
+      {% csrf_token %}
+      <div id="selbar" class="selbar" role="status" hidden
+           data-one="{% translate '1 exam selected' %}"
+           data-many="{% translate '{n} exams selected' %}"
+           data-zip-one="{% translate 'Download selected (.json)' %}"
+           data-zip-many="{% translate 'Download {n} selected (.zip)' %}">
+        <span data-sel-text></span>
+        <div>
+          <button type="button" class="mc-btn mc-btn-ghost mc-btn-sm" data-sel-clear>{% translate "Clear selection" %}</button>
+          <button type="button" class="mc-btn mc-btn-primary mc-btn-sm" data-sel-download>{% icon "download" 18 %}<span></span></button>
+        </div>
+      </div>
+
+      {% if rows %}
+      <div class="table-wrap">
+        <table id="exam-table" class="ft">
+          <thead>
+            <tr>
+              <th scope="col"><input type="checkbox" class="ck" id="select-all" aria-label="{% translate 'Select all ready exams on this page' %}"></th>
+              <th scope="col">{% translate "Exam" %}</th>
+              <th scope="col">{% translate "Machine" %}</th>
+              <th scope="col">{% translate "Received" %}</th>
+              <th scope="col">{% translate "Status" %}</th>
+              <th scope="col">{% translate "Download" %}</th>
+              <th scope="col">{% translate "Action" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rows %}
+            <tr>
+              <td>
+                <input type="checkbox" class="ck" name="ids" value="{{ r.uid }}" data-id="{{ r.uid }}"
+                       aria-label="{% blocktranslate with exam=r.label id=r.short_id %}Select {{ exam }} {{ id }}{% endblocktranslate %}"
+                       {% if not r.ready %}disabled{% endif %}>
+              </td>
+              <td>
+                <div class="exam-cell">
+                  {% icon_badge r.icon 36 %}
+                  <div>
+                    <strong>{{ r.label }}{% if r.exam.fullname %} · {{ r.exam.fullname }}{% endif %}</strong>
+                    <span class="sub">ID {{ r.short_id }} · {% if r.size %}{{ r.size|filesizeformat }}{% else %}—{% endif %}</span>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div>{{ r.exam.machine|default:"—" }}</div>
+                {% if r.exam.machine_id %}<div class="sub">{{ r.exam.machine_id }}</div>{% endif %}
+              </td>
+              <td class="when">{{ r.exam.uploaded_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+              <td><span class="mc-pill mc-pill-{{ r.tone }}">{% pill_icon r.tone %}{{ r.status_label }}</span></td>
+              <td>
+                {% if r.downloaded_at %}
+                  <span class="sub">{% translate "Downloaded" %} {{ r.downloaded_at|date:"SHORT_DATETIME_FORMAT" }}</span>
+                {% elif r.ready %}
+                  <span class="mc-pill pill-new">{% translate "New" %}</span>
+                {% else %}
+                  <span class="sub">—</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if r.ready %}
+                  <a class="mc-btn mc-btn-ghost mc-btn-sm" href="{% url 'ui:download_one' r.exam.pk %}" data-single-download
+                     aria-label="{% blocktranslate with exam=r.label id=r.short_id %}Download {{ exam }} {{ id }} as JSON{% endblocktranslate %}">{% icon "download" 18 %}.json</a>
+                {% else %}
+                  <span class="mc-btn mc-btn-ghost mc-btn-sm is-disabled" aria-hidden="true">{% icon "download" 18 %}.json</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <noscript>
+        <div class="pager"><span></span><div><button type="submit" class="mc-btn mc-btn-primary mc-btn-sm">{% translate "Download selected" %}</button></div></div>
+      </noscript>
+      {% else %}
+      <div class="no-results">
+        <img src="{% static 'ui/img/medina-pensando.webp' %}" alt="" width="120" height="150">
+        <div>
+          <h2>{% translate "No exams match these filters" %}</h2>
+          <p>{% translate "Try another search term or clear the filters." %}</p>
+        </div>
+      </div>
+      {% endif %}
+    </form>
+
+    {% if rows %}
+    <div class="pager">
+      <span>{% blocktranslate with start=page.start_index end=page.end_index total=page.paginator.count %}Showing {{ start }}–{{ end }} of {{ total }} exams{% endblocktranslate %}</span>
+      <div>
+        {% if page.has_previous %}
+          <a class="mc-btn mc-btn-secondary mc-btn-sm" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page.previous_page_number }}">{% translate "Previous" %}</a>
+        {% else %}
+          <span class="mc-btn mc-btn-secondary mc-btn-sm is-disabled">{% translate "Previous" %}</span>
+        {% endif %}
+        {% if page.has_next %}
+          <a class="mc-btn mc-btn-secondary mc-btn-sm" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page.next_page_number }}">{% translate "Next" %}</a>
+        {% else %}
+          <span class="mc-btn mc-btn-secondary mc-btn-sm is-disabled">{% translate "Next" %}</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+</main>
+
+<div id="toast" class="toast" role="alert" hidden data-error="{% translate 'The download did not work. Please try again.' %}">
+  <div class="mc-feedback mc-feedback-error">
+    <svg class="mc-feedback-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 8v5 M12 16v.01"/></svg>
+    <div class="mc-feedback-main"><span class="mc-feedback-body" data-toast-text></span></div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% load i18n ui_tags %}<div class="toggles">
+  <form class="lang-switch" action="{% url 'set_language' %}" method="post" role="group" aria-label="{% translate 'Language' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    {% for l in ui_languages %}
+      <button type="submit" name="language" value="{{ l.code }}" lang="{{ l.code }}" title="{{ l.name }}" aria-pressed="{% if l.active %}true{% else %}false{% endif %}">{{ l.short }}</button>
+    {% endfor %}
+  </form>
+  <button type="button" class="theme-toggle" data-theme-toggle
+          data-label-dark="{% translate 'Turn on dark mode' %}" data-label-light="{% translate 'Turn on light mode' %}"
+          aria-label="{% translate 'Turn on dark mode' %}" aria-pressed="false">
+    {% icon "moon" 20 "icon-moon" %}{% icon "sun" 20 "icon-sun" %}
+  </button>
+</div>

@@ -23,6 +23,7 @@ class RawExam(models.Model):
     sex = models.CharField(max_length=10)
     uploaded_at = models.DateTimeField(auto_now_add=True)
     machine = models.CharField(max_length=30)
+    downloaded_at = models.DateTimeField(null=True, blank=True)
     machine_id = models.CharField(max_length=50)
     content = models.JSONField()
     status = models.CharField(default='pending')

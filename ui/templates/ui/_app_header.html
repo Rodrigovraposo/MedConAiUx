@@ -1,0 +1,16 @@
+{% load i18n %}<header class="app-header">
+  <a href="{% url 'ui:exams' %}" aria-label="MedConAI">{% include "ui/logo/compact.html" %}</a>
+  <nav class="app-nav" aria-label="{% translate 'Main menu' %}">
+    <a href="{% url 'ui:exams' %}"{% if nav_active == "exams" %} aria-current="page"{% endif %}>{% translate "Exam files" %}</a>
+    <a href="{% url 'ui:devices' %}"{% if nav_active == "devices" %} aria-current="page"{% endif %}>{% translate "Machines" %}</a>
+  </nav>
+  {% include "ui/_toggles.html" %}
+  <span class="user">
+    <span class="avatar" aria-hidden="true">{{ user.get_username|slice:":2" }}</span>
+    <span>{{ user.get_username }}</span>
+  </span>
+  <form class="logout-form" method="post" action="{% url 'ui:logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn-logout">{% translate "Sign out" %}</button>
+  </form>
+</header>

@@ -1,7 +1,7 @@
 from django.db import models
 
 # Create your models here.
-class GeneralConfigData(models.Model_):
+class GeneralConfigData(models.Model):
     processor_time_seconds = models.IntegerField()
     destiny_path = models.CharField(max_length=100)
     smb_conn_username = models.CharField(max_length=50)

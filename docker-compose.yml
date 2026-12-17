@@ -1,0 +1,36 @@
+# MedConAI on the Raspberry Pi 4 (64-bit Raspberry Pi OS).
+#   cp .env.example .env    # then edit the secrets
+#   docker compose up -d --build
+# The interface is then at http://<pi-ip>:8000 (change MEDCONAI_PORT in .env).
+
+services:
+  web:
+    build: .
+    image: medconai:latest
+    platform: linux/arm64
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${MEDCONAI_PORT:-8000}:8000"
+    volumes:
+      # SQLite + download log. Keep it on the Pi's own disk, never on a network share.
+      - medconai-data:/data
+    # The Pi also runs other things; this keeps the UI from taking more than its share.
+    mem_limit: 256m
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"   # spare the SD card
+        max-file: "3"
+
+  # The digestor and processor can reuse the same image and volume later, e.g.:
+  # processor:
+  #   image: medconai:latest
+  #   restart: unless-stopped
+  #   env_file: .env
+  #   command: ["python", "manage.py", "run_processor"]
+  #   volumes: [medconai-data:/data]
+
+volumes:
+  medconai-data:

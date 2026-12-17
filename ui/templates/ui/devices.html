@@ -1,0 +1,74 @@
+{% extends "ui/base.html" %}
+{% load static i18n ui_tags %}
+{% block title %}MedConAI — {% translate "Machines" %}{% endblock %}
+{# Online status depends on the clock, so refresh every minute. #}
+{% block head %}<meta http-equiv="refresh" content="60">{% endblock %}
+{% block body %}
+{% include "ui/_app_header.html" %}
+
+<main id="main" class="page">
+  <div class="page-head">
+    <div>
+      <h1>{% translate "Machines" %}</h1>
+      <p>{% blocktranslate count minutes=online_minutes %}Machines that have sent exams to MedConAI. A machine is online if it sent data in the last minute.{% plural %}Machines that have sent exams to MedConAI. A machine is online if it sent data in the last {{ minutes }} minutes.{% endblocktranslate %}</p>
+    </div>
+  </div>
+
+  <div class="stats stats-4">
+    <div class="stat">{% icon_badge "monitor" %}<div><strong>{{ stats.total }}</strong><span>{% translate "Machines" %}</span></div></div>
+    <div class="stat">{% icon_badge "wifi" %}<div><strong>{{ stats.online }}</strong><span>{% translate "Online" %}</span></div></div>
+    <div class="stat">{% icon_badge "wifi-off" %}<div><strong>{{ stats.offline }}</strong><span>{% translate "Offline" %}</span></div></div>
+    <div class="stat">{% icon_badge "file" %}<div><strong>{{ stats.exams }}</strong><span>{% translate "Exams received" %}</span></div></div>
+  </div>
+
+  {% if devices %}
+  <section class="device-grid" aria-label="{% translate 'Machine list' %}">
+    {% for d in devices %}
+    <article class="device-card{% if d.online %} is-online{% endif %}" aria-labelledby="dev-{{ forloop.counter }}">
+      <div class="device-top">
+        {% icon_badge d.icon 44 %}
+        <div class="device-name">
+          <h2 id="dev-{{ forloop.counter }}">{{ d.machine|default:_("Unnamed machine") }}</h2>
+          <span class="sub">ID {{ d.machine_id|default:"—" }}</span>
+        </div>
+        {% if d.online %}
+          <span class="mc-pill mc-pill-normal"><span class="dot dot-online" aria-hidden="true"></span>{% translate "Online" %}</span>
+        {% else %}
+          <span class="mc-pill mc-pill-neutral"><span class="dot" aria-hidden="true"></span>{% translate "Offline" %}</span>
+        {% endif %}
+      </div>
+
+      <p class="device-seen">
+        {% if d.last %}
+          {% blocktranslate with ago=d.last|timesince %}Last data {{ ago }} ago{% endblocktranslate %}
+          <span class="sub">· {{ d.last|date:"SHORT_DATETIME_FORMAT" }}</span>
+        {% else %}—{% endif %}
+      </p>
+
+      <dl class="device-facts">
+        <div>
+          <dt>{% translate "Type" %}</dt>
+          <dd class="kinds">{% for k in d.kinds %}<span class="kind">{% icon k.icon 14 %}{{ k.label }}</span>{% empty %}—{% endfor %}</dd>
+        </div>
+        <div><dt>{% translate "Exams" %}</dt><dd>{{ d.total }}</dd></div>
+        <div><dt>{% translate "New" %}</dt><dd>{{ d.new }}</dd></div>
+        <div><dt>{% translate "Errors" %}</dt><dd{% if d.errors %} class="has-errors"{% endif %}>{{ d.errors }}</dd></div>
+      </dl>
+
+      <a class="mc-btn mc-btn-secondary mc-btn-sm device-link" href="{% url 'ui:exams' %}?machine={{ d.machine|urlencode }}">
+        {% icon "file" 16 %}{% translate "View exams" %}
+      </a>
+    </article>
+    {% endfor %}
+  </section>
+  {% else %}
+  <section class="panel empty" aria-live="polite">
+    <img src="{% static 'ui/img/medina-pensando.webp' %}" alt="" width="240" height="300">
+    <div>
+      <h2>{% translate "No machines yet" %}</h2>
+      <p>{% translate "A machine appears here as soon as it sends its first exam. The page updates by itself." %}</p>
+    </div>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "ui/base.html" %}
+{% load static i18n ui_tags %}
+{% block title %}MedConAI — {% translate "Sign in" %}{% endblock %}
+{% block body %}
+<div class="home-top">{% include "ui/_toggles.html" %}</div>
+
+<main id="main" class="home-main">
+  <section class="home-brand" aria-label="MedConAI">
+    {% include "ui/logo/full.html" %}
+    <p class="home-tagline">{% translate "Your analysers’ results in one place, ready to download." %}</p>
+    <img class="home-mascot" src="{% static 'ui/img/medina-saudacao.webp' %}" alt="{% translate 'Dr. Medina waving' %}" width="240" height="290">
+  </section>
+
+  <section class="login-card" aria-labelledby="login-title">
+    <div>
+      <h1 id="login-title">{% translate "Sign in" %}</h1>
+      <p class="lead">{% translate "Use the username and password of your MedConAI." %}</p>
+    </div>
+
+    <form method="post" action="{% url 'ui:home' %}" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+
+      {% if form.errors %}
+        <div class="form-alert" role="alert">
+          {% icon "alert-circle" 20 %}
+          <div>
+            <strong>{% translate "Incorrect username or password" %}</strong>
+            <span>{% for e in form.non_field_errors %}{{ e }}{% empty %}{% translate "Check your details and try again." %}{% endfor %}</span>
+          </div>
+        </div>
+      {% endif %}
+
+      <div class="mc-field">
+        <label class="mc-field-label" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+        {{ form.username }}
+      </div>
+
+      <div class="mc-field">
+        <label class="mc-field-label" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+        {{ form.password }}
+        <div class="mc-field-hint" id="pass-hint">{% translate "Forgot your password? Ask your lab administrator." %}</div>
+      </div>
+
+      <label class="check">
+        {{ form.remember }}
+        <span>{{ form.remember.label }}</span>
+      </label>
+
+      <button type="submit" class="mc-btn mc-btn-primary btn-block">{% translate "Sign in" %}</button>
+    </form>
+  </section>
+</main>
+
+<footer class="page-footer">
+  <span>{% translate "MedConAI · exam connector" %}</span>
+  <span>{% blocktranslate %}Version {{ app_version }}{% endblocktranslate %}</span>
+</footer>
+{% endblock %}
